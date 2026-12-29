@@ -55,7 +55,11 @@ object ActionRunner {
             action.contact?.let { append(" لـ $it") }
             append(" على واتساب")
             action.message?.let { append(":\n«${it.take(220)}»") }
-            append("\n\nهفتحلك الشات والرسالة مكتوبة، ودوس إرسال بنفسك.")
+            if (isPhoneNumber(action.contact)) {
+                append("\n\nهفتحلك الشات بتاع الرقم والرسالة مكتوبة، ودوس إرسال بنفسك.")
+            } else {
+                append("\n\nهفتحلك واتساب والرسالة جاهزة، واختار الشات من عندك، ودوس إرسال.")
+            }
         }
         "send_messenger" -> buildString {
             append("هجهّز رسالة")
@@ -85,13 +89,25 @@ object ActionRunner {
                     context.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     "فتحت لوحة الاتصال."
                 }
-                "send_whatsapp" -> shareText(
-                    context,
-                    targetPackage = packages.getValue("whatsapp"),
-                    text = action.message.orEmpty(),
-                    success = "فتحت واتساب والرسالة جاهزة. دوس إرسال بنفسك.",
-                    missing = "واتساب مش متثبت على الجهاز."
-                )
+                "send_whatsapp" -> {
+                    val phone = digitsOnly(action.contact)
+                    if (phone != null) {
+                        openUrl(
+                            context,
+                            "https://wa.me/" + phone + "?text=" + Uri.encode(action.message.orEmpty()),
+                            "فتحت الشات بتاع $phone على واتساب والرسالة مكتوبة. دوس إرسال بنفسك.",
+                            "واتساب مش متثبت على الجهاز."
+                        )
+                    } else {
+                        shareText(
+                            context,
+                            targetPackage = packages.getValue("whatsapp"),
+                            text = action.message.orEmpty(),
+                            success = "فتحت واتساب والرسالة جاهزة، اختار الشات من عندك. دوس إرسال بنفسك.",
+                            missing = "واتساب مش متثبت على الجهاز."
+                        )
+                    }
+                }
                 "send_messenger" -> shareText(
                     context,
                     targetPackage = packages.getValue("messenger"),
@@ -121,6 +137,22 @@ object ActionRunner {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
         return "فتحت ${labels[action.app] ?: "التطبيق"}."
+    }
+
+    private fun isPhoneNumber(contact: String?): Boolean = digitsOnly(contact) != null
+
+    private fun digitsOnly(contact: String?): String? {
+        if (contact == null) return null
+        val digits = contact.filter { it.isDigit() }
+        if (digits.length < 8) return null
+        return if (contact.trim().startsWith("+")) "+" + digits else digits
+    }
+
+    private fun openUrl(context: Context, url: String, success: String, missing: String): String {
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (view.resolveActivity(context.packageManager) == null) return missing
+        context.startActivity(view)
+        return success
     }
 
     private fun shareText(
