@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070B16">
+<title>SEMSEM AI — مساعدك الشخصي على أندرويد</title>
+<meta name="description" content="SEMSEM AI: مساعد شخصي بالعامية المصرية — اسأل بالكتابة أو اتكلم، يرد عليك بصوت مصري، ويسألك قبل أي خطوة على الموبايل. تحميل APK مجاني.">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta property="og:title" content="SEMSEM AI — مساعدك الشخصي على أندرويد">
+<meta property="og:description" content="مساعد شخصي بالعامية المصرية، صوت داخل وخارج، وتأكيد قبل أي خطوة.">
+<meta property="og:image" content="icon-512.png">
+<meta property="og:type" content="website">
+<style>
+  :root{
+    --navy:#070B16; --navy2:#121B36; --card:#141C33; --card2:#1B2440;
+    --line:rgba(255,255,255,.08); --accent:#9AA7FF; --accent-deep:#5A6BE0;
+    --mint:#6EE7B7; --text:#E9EDF9; --muted:#A3B0CE;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--navy);color:var(--text);line-height:1.85;
+    font-family:"Segoe UI","Noto Kufi Arabic",Tahoma,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent);text-decoration:none}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  .glow{position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:radial-gradient(700px 500px at 85% -10%,rgba(90,107,224,.35),transparent 70%),
+               radial-gradient(600px 420px at 5% 10%,rgba(110,231,183,.12),transparent 70%)}
+  main{position:relative;z-index:1}
+
+  header{padding:22px 0}
+  .bar{display:flex;align-items:center;gap:12px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand img{width:44px;height:44px;border-radius:13px}
+  .brand b{font-size:17px;letter-spacing:.4px}
+  .brand span{display:block;font-size:12px;color:var(--muted);font-weight:400;line-height:1.2}
+  .bar .spacer{flex:1}
+  .pill{font-size:12px;color:var(--mint);border:1px solid rgba(110,231,183,.35);
+    background:rgba(110,231,183,.08);padding:5px 12px;border-radius:999px}
+
+  .hero{display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:center;padding:34px 0 60px}
+  h1{font-size:42px;line-height:1.35;margin:0 0 14px;font-weight:800}
+  h1 em{font-style:normal;color:var(--accent)}
+  .lead{color:var(--muted);font-size:17px;margin:0 0 26px;max-width:520px}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:10px;background:linear-gradient(180deg,#AEB8FF,#8B9CFF);
+    color:#0B1020;font-weight:800;font-size:16px;padding:14px 26px;border-radius:16px;
+    box-shadow:0 12px 30px rgba(120,135,255,.28);transition:transform .15s ease}
+  .btn:hover{transform:translateY(-2px)}
+  .btn svg{width:20px;height:20px}
+  .meta{color:var(--muted);font-size:13px;margin-top:14px;display:flex;gap:14px;flex-wrap:wrap}
+  .meta span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.6}
+
+  .phone{
+    width:300px;margin:0 auto;background:linear-gradient(180deg,#121B36,#070B16);
+    border:9px solid #1B2340;border-radius:40px;box-shadow:0 30px 70px rgba(0,0,0,.55);
+    padding:14px 12px 18px;position:relative;
+  }
+  .notch{width:78px;height:5px;border-radius:99px;background:#2A3557;margin:2px auto 12px}
+  .app-head{display:flex;align-items:center;gap:9px;padding:0 4px 12px;border-bottom:1px solid var(--line)}
+  .app-head img{width:30px;height:30px;border-radius:9px}
+  .app-head b{font-size:12.5px}
+  .app-head i{display:block;font-style:normal;font-size:10px;color:var(--mint)}
+  .chat{display:flex;flex-direction:column;gap:9px;padding:14px 4px}
+  .bubble{max-width:88%;padding:9px 12px;font-size:12px;line-height:1.7;border-radius:14px}
+  .bot{background:#1E2946;color:var(--text);border-bottom-right-radius:5px}
+  .me{background:var(--accent);color:#0B1020;border-bottom-left-radius:5px;align-self:flex-end;font-weight:600}
+  .confirm{background:#1E2946;border:1px solid rgba(154,167,255,.35);border-radius:14px;padding:10px 12px;font-size:11px}
+  .confirm .row{display:flex;gap:8px;margin-top:8px}
+  .confirm .yes{background:var(--accent);color:#0B1020;padding:5px 14px;border-radius:9px;font-weight:700}
+  .confirm .no{background:#2A3557;color:var(--muted);padding:5px 14px;border-radius:9px}
+  .app-input{display:flex;align-items:center;gap:8px;background:#151D33;border-radius:18px;padding:7px 10px;font-size:11px;color:var(--muted)}
+  .app-input .mic{width:22px;height:22px;border-radius:50%;background:#5A6BE0;display:grid;place-items:center}
+
+  section{padding:52px 0}
+  h2{font-size:26px;margin:0 0 8px}
+  .sub{color:var(--muted);margin:0 0 28px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:linear-gradient(180deg,var(--card),#101830);border:1px solid var(--line);
+    border-radius:20px;padding:20px}
+  .card .ico{width:40px;height:40px;border-radius:12px;background:rgba(154,167,255,.12);
+    display:grid;place-items:center;margin-bottom:12px}
+  .card .ico svg{width:21px;height:21px;stroke:var(--accent);fill:none;stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round}
+  .card h3{margin:0 0 6px;font-size:16px}
+  .card p{margin:0;color:var(--muted);font-size:13.5px}
+
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+  .step .n{width:30px;height:30px;border-radius:10px;background:var(--accent);color:#0B1020;
+    display:grid;place-items:center;font-weight:800;margin-bottom:10px}
+  .step b{display:block;margin-bottom:4px;font-size:15px}
+  .step p{margin:0;color:var(--muted);font-size:13.5px}
+
+  .note{display:flex;gap:12px;align-items:flex-start;background:rgba(154,167,255,.08);
+    border:1px solid rgba(154,167,255,.25);border-radius:16px;padding:14px 16px;margin-top:20px}
+  .note svg{width:19px;height:19px;stroke:var(--accent);fill:none;stroke-width:1.8;flex:0 0 auto;margin-top:5px}
+  .note p{margin:0;font-size:13.5px;color:var(--muted)}
+
+  .sha{background:#0C1326;border:1px solid var(--line);border-radius:14px;padding:12px 14px;
+    display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  .sha code{font-size:11.5px;color:var(--muted);word-break:break-all;direction:ltr;flex:1}
+  .sha button{background:var(--card2);color:var(--text);border:1px solid var(--line);
+    border-radius:9px;padding:6px 12px;font-size:12px;cursor:pointer;font-family:inherit}
+
+  footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);font-size:13px}
+  .foot{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+
+  @media (max-width:900px){
+    .hero{grid-template-columns:1fr;gap:34px;padding-top:14px}
+    h1{font-size:32px}
+    .grid,.steps{grid-template-columns:1fr}
+    .phone{width:280px}
+  }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<main>
+  <div class="wrap">
+    <header>
+      <div class="bar">
+        <div class="brand">
+          <img src="icon-192.png" alt="SEMSEM AI">
+          <div><b>SEMSEM AI</b><span>مساعدك الشخصي</span></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="pill">الإصدار 1.0.2</div>
+      </div>
+    </header>
+
+    <div class="hero">
+      <div>
+        <h1>مساعد ذكي <em>بيفهمك</em><br>بالعامية المصرية</h1>
+        <p class="lead">
+          اسأل بالكتابة أو اتكلم بصوتك، وسمسم يرد عليك بالعامية وبصوت مصري واضح.
+          وقبل أي خطوة على الموبايل بيسألك ويستنى موافقتك.
+        </p>
+        <div class="cta">
+          <a class="btn" href="semsem-ai-1.0.2.apk" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+            نزّل التطبيق
+          </a>
+          <a class="btn" style="background:transparent;color:var(--text);box-shadow:none;border:1px solid var(--line)" href="#install">طريقة التثبيت</a>
+        </div>
+        <div class="meta">
+          <span>أندرويد 8.0 أو أحدث</span><span class="dot"></span>
+          <span>6.4 ميجا</span><span class="dot"></span>
+          <span>مجاني بدون إعلانات</span>
+        </div>
+      </div>
+
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="app-head">
+          <img src="icon-192.png" alt="">
+          <div><b>SEMSEM AI</b><i>متصل</i></div>
+        </div>
+        <div class="chat">
+          <div class="bubble bot">أهلاً يا أسامة. اسألني أي حاجة أو دوس على الميكروفون.</div>
+          <div class="bubble me">افتح يوتيوب</div>
+          <div class="confirm">
+            هفتح يوتيوب. تحب أفتحه؟
+            <div class="row"><span class="yes">موافق</span><span class="no">إلغاء</span></div>
+          </div>
+          <div class="bubble bot">فتحت يوتيوب.</div>
+        </div>
+        <div class="app-input">
+          <div class="mic"><svg width="11" height="11" viewBox="0 0 24 24" fill="#fff"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M17 11a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg></div>
+          اكتب أو اتكلم...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>إيه اللي جوه التطبيق</h2>
+      <p class="sub">مساعد حقيقي مش أزرار وكلمات جاهزة.</p>
+      <div class="grid">
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4L3 21l1.1-3.1A8.4 8.4 0 1 1 21 11.5z"/></svg></div>
+          <h3>محادثة ذكية</h3><p>ردود من موديل Gemini حديث، بالعامية وبشكل مختصر ومفيد.</p></div>
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/><path d="M17 11a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg></div>
+          <h3>صوت داخل وخارج</h3><p>اتكلم وهو يسمعك بالعربي، ويرد عليك بصوت مصري من جهازك.</p></div>
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <h3>تأكيد قبل التنفيذ</h3><p>قبل ما يفتح تطبيق أو يعمل أي خطوة، بيسألك الأول.</p></div>
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+          <h3>عربي بالكامل</h3><p>واجهة من اليمين للشمال، مظبوطة على الموبايل.</p></div>
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+          <h3>بياناتك على جهازك</h3><p>المحادثة بتتخزن على الموبايل، ومفتاح الموديل على السيرفر مش في التطبيق.</p></div>
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg></div>
+          <h3>مجاني</h3><p>من غير اشتراك ومن غير إعلانات.</p></div>
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4V5z"/><path d="M8 9h8M8 12h5"/></svg></div>
+          <h3>بيجهز الرسايل والمنشورات</h3><p>«ابعت رسالة لأحمد على ماسنجر»، «اكتب منشور فيسبوك»، أو «شغّل أغنية» — سمسم يكتب النص ويفتح التطبيق.</p></div>
+        <div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg></div>
+          <h3>شغال في الخلفية</h3><p>إشعار ثابت بزرار «اتكلم»، وزرار في التحكم السريع يفتحه في وضع السماع من غير ما تفتح التطبيق.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>طريقة التثبيت</h2>
+      <p class="sub">دقيقة واحدة وخلاص.</p>
+      <div class="steps">
+        <div class="step"><div class="n">1</div><b>نزّل الملف</b><p>دوس على «نزّل التطبيق» واتنظر التحميل يخلص.</p></div>
+        <div class="step"><div class="n">2</div><b>افتح الملف وثبّته</b><p>لو ظهرت رسالة إن التثبيت من مصدر غير معروف، اسمح للمتصفح أو مدير الملفات.</p></div>
+        <div class="step"><div class="n">3</div><b>افتح واسمح بالميكروفون</b><p>السماح بالميكروفون اختياري، بس هو اللي بيخليك تتكلم بدل ما تكتب.</p></div>
+      </div>
+      <div class="note">
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+        <p>الإرسال النهائي بضغطتك: سمسم بيجهز الرسالة أو المنشور ويفتح التطبيق، لكن دوس «إرسال» أو «نشر» بيفضل عليك — أندرويد مش بيسمح لتطبيق مش من المتجر إنه يدوس مكانك جوه واتساب أو ماسنجر.</p>
+      </div>
+      <div class="note">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+        <p>لو ظهر تحذير Play Protect اختار «تثبيت على أي حال» — التطبيق مش منشور على المتجر، لكن الملف موقّع بمفتاح ثابت ومحتواه مفتوح على جيت هاب.</p>
+      </div>
+      <div class="sha">
+        <code id="sha">b8dd00991225e5318bc0ac4e0a6d5f1dae00c8057e77b029777e6d84071b4ff4</code>
+        <button onclick="navigator.clipboard.writeText(document.getElementById('sha').textContent).then(()=>{this.textContent='اتنسخ';setTimeout(()=>this.textContent='انسخ البصمة',1600)})">انسخ البصمة</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap foot">
+      <div>SEMSEM AI — الإصدار 1.0.2</div>
+      <div>تطوير أسامة شعيب مكي · <a href="https://github.com/osamamekky10-bot/SEMSEM_AI" target="_blank" rel="noopener">الكود على جيت هاب</a></div>
+    </div>
+  </footer>
+</main>
+</body>
+</html>
