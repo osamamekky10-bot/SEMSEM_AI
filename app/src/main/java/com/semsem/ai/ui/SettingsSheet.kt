@@ -1,8 +1,7 @@
 package com.semsem.ai.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,8 +9,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -38,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -51,6 +52,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.semsem.ai.Permissions
 import com.semsem.ai.R
 import com.semsem.ai.VoiceController
+
+private enum class Restricted { Notifications, Accessibility }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +68,8 @@ fun SettingsSheet(
     var accessibilityOn by remember { mutableStateOf(Permissions.accessibilityEnabled(context)) }
     var notificationsOn by remember { mutableStateOf(Permissions.notificationAccessEnabled(context)) }
     var confirmClear by remember { mutableStateOf(false) }
+    var guide by remember { mutableStateOf<Restricted?>(null) }
+    var pending by remember { mutableStateOf<Restricted?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner) {
@@ -72,6 +77,12 @@ fun SettingsSheet(
             if (event == Lifecycle.Event.ON_RESUME) {
                 accessibilityOn = Permissions.accessibilityEnabled(context)
                 notificationsOn = Permissions.notificationAccessEnabled(context)
+                when (pending) {
+                    Restricted.Notifications -> if (!notificationsOn) guide = Restricted.Notifications
+                    Restricted.Accessibility -> if (!accessibilityOn) guide = Restricted.Accessibility
+                    null -> {}
+                }
+                pending = null
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -88,6 +99,7 @@ fun SettingsSheet(
         Column(
             Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 26.dp)
         ) {
@@ -116,22 +128,39 @@ fun SettingsSheet(
             }
 
             Spacer(Modifier.height(10.dp))
-            Text("الصلاحيات", color = Brand.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
+            Text("الصلاحيات (اختيارية)", color = Brand.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
             SettingsCard {
                 PermissionRow(
                     icon = Icons.Filled.Lock,
                     title = "إمكانية الوصول",
-                    subtitle = "بتخلي سمسم يشوف الشاشة اللي تطلبها منه. مش شغالة من غير موافقتك.",
+                    subtitle = "مش شغالة في 1.0.1. لو شغلتها: مش بتنفّذ أي حاجة من غير موافقتك.",
                     enabled = accessibilityOn,
-                    onOpen = { Permissions.openAccessibilitySettings(context) }
+                    onOpen = {
+                        pending = Restricted.Accessibility
+                        Permissions.openAccessibilitySettings(context)
+                    },
+                    onHelp = { guide = Restricted.Accessibility }
                 )
                 HorizontalDivider(color = Brand.SurfaceHigh, modifier = Modifier.padding(vertical = 10.dp))
                 PermissionRow(
                     icon = Icons.Filled.Notifications,
                     title = "قراءة الإشعارات",
-                    subtitle = "اختيارية. النسخة دي مش بتقرأ ولا بترفع أي إشعار.",
+                    subtitle = "التطبيق مش بيقرأ ولا بيرفع أي إشعار في النسخة دي.",
                     enabled = notificationsOn,
-                    onOpen = { Permissions.openNotificationSettings(context) }
+                    onOpen = {
+                        pending = Restricted.Notifications
+                        Permissions.openNotificationSettings(context)
+                    },
+                    onHelp = { guide = Restricted.Notifications }
+                )
+            }
+
+            guide?.let { kind ->
+                Spacer(Modifier.height(10.dp))
+                RestrictedGuide(
+                    kind = kind,
+                    onOpenAppInfo = { Permissions.openAppInfo(context) },
+                    onDismiss = { guide = null }
                 )
             }
 
@@ -158,7 +187,7 @@ fun SettingsSheet(
                     Icon(Icons.Filled.Info, null, tint = Brand.Primary, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("SEMSEM AI — الإصدار 1.0.0", color = Brand.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("SEMSEM AI — الإصدار 1.0.1", color = Brand.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             "الردود بتتولد بموديل Gemini عن طريق سيرفر خاص، ومفتاح الموديل محفوظ على السيرفر مش على الموبايل. المحادثة بتتخزن على جهازك بس.",
                             color = Brand.Muted,
@@ -177,7 +206,7 @@ fun SettingsSheet(
     }
 
     if (confirmClear) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { confirmClear = false },
             containerColor = Brand.Surface,
             titleContentColor = Brand.Text,
@@ -199,7 +228,61 @@ fun SettingsSheet(
 }
 
 @Composable
-private fun SettingsCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun RestrictedGuide(kind: Restricted, onOpenAppInfo: () -> Unit, onDismiss: () -> Unit) {
+    Surface(
+        color = Brand.SurfaceHigh,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Warning, null, tint = Brand.Danger, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("المفتاح مقفول من أندرويد", color = Brand.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss) { Text("تمام", color = Brand.Muted, fontSize = 12.sp) }
+            }
+            Text(
+                "ده مش عطل في التطبيق: أندرويد 13 بيمنع تشغيل الصلاحيات دي للتطبيقات اللي مش من المتجر لحد ما تسمح بنفسك.",
+                color = Brand.Muted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+            )
+            val steps = if (kind == Restricted.Notifications) listOf(
+                "دوس «معلومات التطبيق» تحت.",
+                "من النقط اللي فوق على اليمين اختار «السماح بالإعدادات المقيدة».",
+                "ارجع لشاشة «إشعارات التطبيقات والأجهزة» وشغّل مفتاح SEMSEM AI."
+            ) else listOf(
+                "دوس «معلومات التطبيق» تحت.",
+                "من النقط اللي فوق على اليمين اختار «السماح بالإعدادات المقيدة».",
+                "ارجع لإعدادات إمكانية الوصول وشغّل مفتاح SEMSEM AI."
+            )
+            steps.forEachIndexed { index, step ->
+                Row(Modifier.padding(bottom = 4.dp)) {
+                    Text("${index + 1}.", color = Brand.Primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(6.dp))
+                    Text(step, color = Brand.Text, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (kind == Restricted.Notifications)
+                    "SEMSEM AI مش بيقرأ ولا بيرفع أي إشعار في النسخة دي، وتقدر تقفل الصلاحية في أي وقت."
+                else
+                    "خدمة إمكانية الوصول مش بتنفّذ أي حاجة من غير موافقتك، ومش بتقرا الشاشة غير لما تطلب.",
+                color = Brand.Muted,
+                fontSize = 11.5.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onOpenAppInfo, modifier = Modifier.padding(0.dp)) {
+                Text("معلومات التطبيق", color = Brand.Primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(color = Brand.SurfaceHigh, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), content = content)
     }
@@ -211,7 +294,8 @@ private fun PermissionRow(
     title: String,
     subtitle: String,
     enabled: Boolean,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    onHelp: () -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Brand.Primary, modifier = Modifier.size(20.dp))
@@ -223,6 +307,9 @@ private fun PermissionRow(
                 StatusPill(enabled)
             }
             Text(subtitle, color = Brand.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+            TextButton(onClick = onHelp, modifier = Modifier.padding(0.dp)) {
+                Text("إزاي أشغّلها؟", color = Brand.Primary, fontSize = 12.sp)
+            }
         }
         TextButton(onClick = onOpen) {
             Text(if (enabled) "تعديل" else "تشغيل", color = Brand.Primary, fontSize = 13.sp)

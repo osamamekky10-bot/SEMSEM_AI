@@ -14,7 +14,7 @@ data class AssistantAction(
             if (obj == null) return null
             val type = obj.optString("type", "none")
             if (type.isBlank() || type == "none") return null
-            val app = obj.optString("app", "").takeIf { it.isNotBlank() && it != "null" }
+            val app = obj.optString("app", "").takeIf { it.isNotBlank() && it != "none" && it != "null" }
             return AssistantAction(type, app?.lowercase())
         }
     }
@@ -25,6 +25,7 @@ data class ChatMessage(
     val sender: Sender,
     val text: String,
     val isError: Boolean = false,
+    val streaming: Boolean = false,
     val action: AssistantAction? = null,
     val ts: Long = System.currentTimeMillis()
 ) {

@@ -73,13 +73,17 @@ class VoiceController(private val context: Context) : TextToSpeech.OnInitListene
     fun listen(
         onPartial: (String) -> Unit,
         onFinal: (String) -> Unit,
-        onError: (String) -> Unit
+        onError: (String) -> Unit,
+        onSpeechEnd: () -> Unit = {}
     ) {
         if (!canListen()) {
-            onError("التعرف على الصوت مش متاح على الجهاز ده.")
+            onError("التعرف على الصوت مش متاح على الجهاز ده. تقدر تكتب بدل ما تتكلم.")
             return
         }
-        recognizer?.destroy()
+        try {
+            recognizer?.destroy()
+        } catch (_: Throwable) {
+        }
         val engine = SpeechRecognizer.createSpeechRecognizer(context)
         recognizer = engine
         engine.setRecognitionListener(object : RecognitionListener {
@@ -87,7 +91,9 @@ class VoiceController(private val context: Context) : TextToSpeech.OnInitListene
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
+            override fun onEndOfSpeech() {
+                onSpeechEnd()
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
 
             override fun onPartialResults(partialResults: Bundle?) {
@@ -127,7 +133,11 @@ class VoiceController(private val context: Context) : TextToSpeech.OnInitListene
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
-        engine.startListening(intent)
+        try {
+            engine.startListening(intent)
+        } catch (t: Throwable) {
+            onError("مقدرتش أفتح الميكروفون. جرّب تاني.")
+        }
     }
 
     fun cancelListening() {

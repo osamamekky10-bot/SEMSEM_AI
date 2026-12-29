@@ -17,10 +17,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -91,11 +90,12 @@ fun HomeScreen(
 ) {
     var showSettings by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val rowCount = state.messages.size + if (state.sending) 1 else 0
+    val rowCount = state.messages.size
+    val lastLength = state.messages.lastOrNull()?.text?.length ?: 0
 
-    LaunchedEffect(rowCount) {
+    LaunchedEffect(rowCount, lastLength) {
         if (rowCount > 0) {
-            runCatching { listState.animateScrollToItem(rowCount - 1) }
+            runCatching { listState.scrollToItem(rowCount - 1) }
         }
     }
 
@@ -107,8 +107,7 @@ fun HomeScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars)
-                .imePadding()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
             Header(online = !state.offline, onOpenSettings = { showSettings = true })
 
@@ -144,20 +143,18 @@ fun HomeScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (state.messages.isEmpty() && !state.sending) {
+                if (state.messages.isEmpty()) {
                     item { EmptyState(onSuggestion = onSend) }
                 }
                 items(state.messages, key = { it.id }) { message ->
                     MessageBubble(message = message, onSpeak = onSpeak, onRetry = onRetry)
-                }
-                if (state.sending) {
-                    item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) { TypingBubble() } }
                 }
             }
 
             InputBar(
                 input = state.input,
                 sending = state.sending,
+                listening = state.listening,
                 onInputChange = onInputChange,
                 onSend = { onSend(state.input) },
                 onMic = onMic
@@ -317,14 +314,18 @@ private fun MessageBubble(message: ChatMessage, onSpeak: (String) -> Unit, onRet
                 },
                 modifier = Modifier.widthIn(max = 300.dp)
             ) {
-                Text(
-                    text = message.text,
-                    color = if (isUser) Brand.OnPrimary else Brand.Text,
-                    fontSize = 15.sp,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                )
+                if (message.streaming && message.text.isEmpty()) {
+                    TypingDots()
+                } else {
+                    Text(
+                        text = if (message.streaming) message.text + " ▍" else message.text,
+                        color = if (isUser) Brand.OnPrimary else Brand.Text,
+                        fontSize = 15.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
             }
-            if (!isUser) {
+            if (!isUser && !message.streaming) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (message.isError) {
                         TextButton(onClick = onRetry) {
@@ -344,12 +345,10 @@ private fun MessageBubble(message: ChatMessage, onSpeak: (String) -> Unit, onRet
 }
 
 @Composable
-private fun TypingBubble() {
+private fun TypingDots() {
     val transition = rememberInfiniteTransition(label = "typing")
     Row(
-        Modifier
-            .background(Brand.Surface, RoundedCornerShape(18.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         repeat(3) { index ->
@@ -371,6 +370,7 @@ private fun TypingBubble() {
 private fun InputBar(
     input: String,
     sending: Boolean,
+    listening: Boolean,
     onInputChange: (String) -> Unit,
     onSend: () -> Unit,
     onMic: () -> Unit
@@ -384,8 +384,13 @@ private fun InputBar(
     ) {
         Surface(shape = RoundedCornerShape(24.dp), color = Brand.Surface, modifier = Modifier.weight(1f)) {
             Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onMic, modifier = Modifier.size(40.dp)) {
-                    Icon(painterResource(R.drawable.ic_mic), "اتكلم", tint = Brand.Primary, modifier = Modifier.size(21.dp))
+                IconButton(onClick = onMic, enabled = !listening, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_mic),
+                        "اتكلم",
+                        tint = if (listening) Brand.Muted else Brand.Primary,
+                        modifier = Modifier.size(21.dp)
+                    )
                 }
                 BasicTextField(
                     value = input,
@@ -436,7 +441,8 @@ private fun ListeningOverlay(partial: String, onCancel: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xE60B1020)),
+            .background(Color(0xF20B1020))
+            .clickable(onClick = onCancel),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -455,14 +461,14 @@ private fun ListeningOverlay(partial: String, onCancel: () -> Unit) {
             Spacer(Modifier.height(22.dp))
             Text("بسمعك...", color = Brand.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(
-                partial.ifBlank { "اتكلم براحتك" },
+                partial.ifBlank { "اتكلم براحتك، وأول ما تسكت هبعت الرسالة لوحدي" },
                 color = Brand.Muted,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 8.dp, start = 32.dp, end = 32.dp)
             )
             Spacer(Modifier.height(22.dp))
-            TextButton(onClick = onCancel) { Text("إلغاء", color = Brand.Muted) }
+            TextButton(onClick = onCancel) { Text("إلغاء", color = Brand.Danger, fontWeight = FontWeight.Bold) }
         }
     }
 }

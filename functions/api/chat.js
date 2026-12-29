@@ -1,25 +1,26 @@
-// SEMSEM AI gateway: keeps the Gemini key on the server and returns a
-// small JSON contract the Android app understands: { reply, action }.
+// SEMSEM AI gateway v1.0.1 — streams the answer, fails fast, keeps the key server-side.
 
-const MODELS = ["gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite"];
+const ATTEMPTS = [
+  { model: "gemini-3.1-flash-lite", thinking: 0 },
+  { model: "gemini-3.1-flash-lite", thinking: null },
+  { model: "gemini-3.5-flash-lite", thinking: null },
+  { model: "gemini-3.5-flash", thinking: 0 }
+];
 
 const SYSTEM = [
-  "انت «سمسم»، المساعد الشخصي الذكي جوه تطبيق SEMSEM AI. المستخدم اسمه أسامة، مصري.",
-  "- اتكلم دايمًا بالعامية المصرية الطبيعية، بأسلوب ودود ومحترم ومختصر.",
-  "- خلي الرد في حدود سطرين لثلاثة أسطر إلا لو المستخدم طلب تفصيل.",
-  "- متستخدمش ماركداون (نجوم أو هاشتاج) ولا إيموجي كتير. الرد بيتم قريته بصوت عالي.",
-  "- لو مش متأكد من معلومة، قول إنك مش متأكد بدل ما تخترع.",
-  "- معندكش وصول للنت ولا للجهاز، لكن تقدر تطلب فتح تطبيق أو الإعدادات أو لوحة الاتصال، وبعد موافقة المستخدم التطبيق هو اللي ينفّذ.",
-  "- لو المستخدم طلب يفتح تطبيق من المدعومين، املأ action بـ open_app و app بالاسم الصح.",
-  "- لو طلب حاجة محتاجة تنفيذ على الموبايل ومش مدعومة، اعتذر ببساطة وقول إنها لسه مش متاحة.",
-  "- لو مش طلب تنفيذ، خلي action = {\"type\":\"none\",\"app\":\"none\"}.",
-  "- متقولش أبدًا إنك بعتت رسالة أو عملت مكالمة أو نفذت حاجة بنفسك."
+  "انت «سمسم»، مساعد شخصي في تطبيق SEMSEM AI. المستخدم اسمه أسامة، مصري.",
+  "المطور: أسامة شعيب مكي — لو اتسألت مين عملك قول كده.",
+  "اتكلم بالعامية المصرية، وردودك قصيرة: سطر لسطرين.",
+  "من غير ماركداون ولا إيموجي، لأن الرد بيتقري بصوت.",
+  "لو طلب يفتح تطبيق من المدعومين (واتساب، فيسبوك، ماسنجر، يوتيوب، انستجرام، تليجرام، تيك توك، جيميل، الخرايط) أو الإعدادات أو لوحة الاتصال، حط الإجراء في action.",
+  "غير كده خلي action {\"type\":\"none\",\"app\":\"none\"}.",
+  "متقولش إنك بعتت رسالة أو عملت مكالمة أو نفذت حاجة بنفسك.",
+  "لو مش متأكد من معلومة قول إنك مش متأكد."
 ].join("\n");
 
 const SCHEMA = {
   type: "object",
   properties: {
-    reply: { type: "string" },
     action: {
       type: "object",
       properties: {
@@ -30,31 +31,39 @@ const SCHEMA = {
         }
       },
       required: ["type", "app"]
-    }
+    },
+    reply: { type: "string" }
   },
-  required: ["reply", "action"]
+  required: ["action", "reply"],
+  propertyOrdering: ["action", "reply"]
 };
 
 const hits = new Map();
+const ENCODER = new TextEncoder();
 
-function cors() {
-  return {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-    "Content-Type": "application/json; charset=utf-8"
-  };
+function cors(extra) {
+  return Object.assign(
+    {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Cache-Control": "no-store"
+    },
+    extra || {}
+  );
 }
 
 function json(body, status) {
-  return new Response(JSON.stringify(body), { status: status || 200, headers: cors() });
+  return new Response(JSON.stringify(body), {
+    status: status || 200,
+    headers: cors({ "Content-Type": "application/json; charset=utf-8" })
+  });
 }
 
 function rateLimited(ip) {
   const now = Date.now();
-  const windowMs = 10 * 60 * 1000;
   const entry = hits.get(ip) || { count: 0, start: now };
-  if (now - entry.start > windowMs) {
+  if (now - entry.start > 10 * 60 * 1000) {
     entry.count = 0;
     entry.start = now;
   }
@@ -64,19 +73,80 @@ function rateLimited(ip) {
   return entry.count > 40;
 }
 
+// Pulls the "reply" string out of a partially streamed JSON document.
+class ReplyStream {
+  constructor() {
+    this.buf = "";
+    this.start = -1;
+    this.pos = 0;
+    this.closed = false;
+  }
+
+  push(chunk) {
+    this.buf += chunk;
+    if (this.start < 0) {
+      const m = this.buf.match(/"reply"\s*:\s*"/);
+      if (!m) return "";
+      this.start = m.index + m[0].length;
+      this.pos = this.start;
+    }
+    let out = "";
+    let i = this.pos;
+    while (i < this.buf.length) {
+      const c = this.buf[i];
+      if (c === "\\") {
+        if (i + 1 >= this.buf.length) break;
+        const n = this.buf[i + 1];
+        if (n === "u") {
+          if (i + 6 > this.buf.length) break;
+          const code = parseInt(this.buf.substr(i + 2, 4), 16);
+          if (Number.isNaN(code)) break;
+          out += String.fromCharCode(code);
+          i += 6;
+          continue;
+        }
+        const map = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", '"': '"', "\\": "\\", "/": "/" };
+        out += map[n] !== undefined ? map[n] : n;
+        i += 2;
+        continue;
+      }
+      if (c === '"') {
+        this.closed = true;
+        break;
+      }
+      out += c;
+      i += 1;
+    }
+    this.pos = i;
+    return out;
+  }
+
+  action() {
+    const m = this.buf.match(/"action"\s*:\s*(\{[^{}]*\})/);
+    if (!m) return null;
+    try {
+      const a = JSON.parse(m[1]);
+      if (a && typeof a.type === "string" && a.type !== "none") return a;
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+}
+
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: cors() });
 }
 
 export async function onRequestGet() {
-  return json({ ok: true, service: "semsem-ai-gateway", models: MODELS });
+  return json({ ok: true, service: "semsem-ai-gateway", version: "1.0.1", models: ATTEMPTS.map((a) => a.model) });
 }
 
 export async function onRequestPost(context) {
   const { request, env } = context;
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  if (rateLimited(ip)) return json({ error: "استخدمت التطبيق كتير في وقت قصير. استنى شوية وجرّب تاني." }, 429);
 
+  if (rateLimited(ip)) return json({ error: "استخدمت التطبيق كتير في وقت قصير. استنى شوية وجرّب تاني." }, 429);
   if (!env.GEMINI_API_KEY) return json({ error: "السيرفر مش متظبط. جرّب بعد شوية." }, 500);
 
   let payload;
@@ -88,79 +158,142 @@ export async function onRequestPost(context) {
 
   const incoming = Array.isArray(payload && payload.messages) ? payload.messages : [];
   const contents = incoming
-    .slice(-10)
+    .slice(-8)
     .filter((m) => m && typeof m.content === "string" && m.content.trim())
     .map((m) => ({
       role: m.role === "model" ? "model" : "user",
-      parts: [{ text: String(m.content).slice(0, 2000) }]
+      parts: [{ text: String(m.content).slice(0, 1500) }]
     }));
 
   if (!contents.length) return json({ error: "مفيش رسالة." }, 400);
 
-  const body = {
-    systemInstruction: { parts: [{ text: SYSTEM }] },
-    contents,
-    generationConfig: {
-      temperature: 0.85,
-      maxOutputTokens: 900,
-      responseMimeType: "application/json",
-      responseSchema: SCHEMA
-    },
-    safetySettings: [
-      { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-      { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-      { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-      { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" }
-    ]
-  };
-
-  let lastError = "";
-  for (const model of MODELS) {
-    try {
-      const res = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-          body: JSON.stringify(body)
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (obj) => {
+        try {
+          controller.enqueue(ENCODER.encode("data: " + JSON.stringify(obj) + "\n\n"));
+        } catch (e) {
+          /* client gone */
         }
-      );
+      };
 
-      if (!res.ok) {
-        lastError = "gemini " + res.status;
-        if (res.status === 429 || res.status >= 500) continue;
-        const text = await res.text();
-        return json({ error: "الموديل رفض الطلب (" + res.status + "). " + text.slice(0, 120) }, 502);
+      send({ ready: true });
+
+      const deadline = Date.now() + 14000;
+      let emitted = 0;
+      let lastError = "الخدمة مشغولة دلوقتي. جرّب تاني بعد لحظة.";
+
+      for (const attempt of ATTEMPTS) {
+        const remaining = deadline - Date.now();
+        if (remaining < 1500) break;
+
+        const body = {
+          systemInstruction: { parts: [{ text: SYSTEM }] },
+          contents,
+          generationConfig: {
+            temperature: 0.85,
+            maxOutputTokens: 400,
+            responseMimeType: "application/json",
+            responseSchema: SCHEMA
+          },
+          safetySettings: [
+            { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+            { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+            { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+            { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" }
+          ]
+        };
+        if (attempt.thinking !== null) {
+          body.generationConfig.thinkingConfig = { thinkingBudget: attempt.thinking };
+        }
+
+        const abort = new AbortController();
+        const timer = setTimeout(() => abort.abort(), Math.min(9000, remaining));
+
+        try {
+          const res = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/" +
+              attempt.model +
+              ":streamGenerateContent?alt=sse",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+              body: JSON.stringify(body),
+              signal: abort.signal
+            }
+          );
+
+          if (!res.ok) {
+            lastError = res.status === 429
+              ? "الخدمة مزحومة شوية. جرّب تاني بعد لحظة."
+              : "السيرفر مش قادر يرد دلوقتي. جرّب تاني.";
+            clearTimeout(timer);
+            continue;
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          const reply = new ReplyStream();
+          let buffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let nl;
+            while ((nl = buffer.indexOf("\n")) >= 0) {
+              const line = buffer.slice(0, nl).trim();
+              buffer = buffer.slice(nl + 1);
+              if (!line.startsWith("data:")) continue;
+              const chunk = line.slice(5).trim();
+              if (!chunk || chunk === "[DONE]") continue;
+              let parsed;
+              try {
+                parsed = JSON.parse(chunk);
+              } catch (e) {
+                continue;
+              }
+              const parts = (parsed.candidates && parsed.candidates[0] && parsed.candidates[0].content && parsed.candidates[0].content.parts) || [];
+              for (const part of parts) {
+                if (!part.text) continue;
+                const delta = reply.push(part.text);
+                if (delta) {
+                  emitted += delta.length;
+                  send({ delta });
+                }
+              }
+            }
+          }
+
+          clearTimeout(timer);
+          if (!emitted) {
+            lastError = "وصل رد فاضي. جرّب تاني.";
+            continue;
+          }
+          send({ done: true, action: reply.action(), model: attempt.model });
+          controller.close();
+          return;
+        } catch (e) {
+          clearTimeout(timer);
+          lastError = "الرد اتأخر. جرّب تاني.";
+          if (emitted > 0) {
+            send({ done: true, action: null, partial: true });
+            controller.close();
+            return;
+          }
+          continue;
+        }
       }
 
-      const data = await res.json();
-      const candidate = data && data.candidates && data.candidates[0];
-      const parts = (candidate && candidate.content && candidate.content.parts) || [];
-      const raw = parts.map((p) => p.text || "").join("").trim();
-      if (!raw) {
-        lastError = "empty";
-        continue;
-      }
-
-      let reply = raw;
-      let action = { type: "none", app: "none" };
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.reply === "string" && parsed.reply.trim()) reply = parsed.reply.trim();
-        if (parsed && parsed.action && typeof parsed.action.type === "string") action = parsed.action;
-      } catch (e) {
-        // Model ignored the JSON shape; the plain text is still a usable reply.
-      }
-
-      return json({
-        reply,
-        action: action.type && action.type !== "none" ? action : null,
-        model
-      });
-    } catch (e) {
-      lastError = String(e && e.message ? e.message : e);
+      send({ error: lastError });
+      controller.close();
     }
-  }
+  });
 
-  return json({ error: "الخدمة مشغولة دلوقتي. جرّب تاني بعد لحظة." }, 503);
+  return new Response(stream, {
+    headers: cors({
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "X-Accel-Buffering": "no"
+    })
+  });
 }
