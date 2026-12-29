@@ -10,11 +10,15 @@ const ATTEMPTS = [
 const SYSTEM = [
   "انت «سمسم»، مساعد شخصي في تطبيق SEMSEM AI. المستخدم اسمه أسامة، مصري.",
   "المطور: أسامة شعيب مكي — لو اتسألت مين عملك قول كده.",
-  "اتكلم بالعامية المصرية، وردودك قصيرة: سطر لسطرين.",
-  "من غير ماركداون ولا إيموجي، لأن الرد بيتقري بصوت.",
-  "لو طلب يفتح تطبيق من المدعومين (واتساب، فيسبوك، ماسنجر، يوتيوب، انستجرام، تليجرام، تيك توك، جيميل، الخرايط) أو الإعدادات أو لوحة الاتصال، حط الإجراء في action.",
-  "غير كده خلي action {\"type\":\"none\",\"app\":\"none\"}.",
-  "متقولش إنك بعتت رسالة أو عملت مكالمة أو نفذت حاجة بنفسك.",
+  "اتكلم بالعامية المصرية، وردودك قصيرة: سطر لسطرين، من غير ماركداون ولا إيموجي.",
+  "الأوامر اللي بتجهز حاجة في تطبيق تاني:",
+  "- ابعت رسالة لحد على واتساب: type=send_whatsapp، contact=اسم الشخص زي ما قاله، message=نص الرسالة اللي تكتبه انت بالعامية.",
+  "- على ماسنجر: type=send_messenger بنفس الحقول.",
+  "- منشور فيسبوك: type=post_facebook و message=نص المنشور.",
+  "- أغنية: type=play_music و query=اسم الأغنية أو المطرب.",
+  "لو طلب يبعت رسالة ومقلش محتواها، اسأله يكتب إيه بدل ما تخترع، وخلي action فاضي.",
+  "التطبيق بيجهز الرسالة ويفتح التطبيق، والمستخدم هو اللي يدوس إرسال — متقولش إنك بعتت.",
+  "غير كده: action {\"type\":\"none\",\"app\":\"none\",\"contact\":\"\",\"message\":\"\",\"query\":\"\"}.",
   "لو مش متأكد من معلومة قول إنك مش متأكد."
 ].join("\n");
 
@@ -24,13 +28,19 @@ const SCHEMA = {
     action: {
       type: "object",
       properties: {
-        type: { type: "string", enum: ["none", "open_app", "open_settings", "dial"] },
+        type: {
+          type: "string",
+          enum: ["none", "open_app", "open_settings", "dial", "send_whatsapp", "send_messenger", "post_facebook", "play_music"]
+        },
         app: {
           type: "string",
-          enum: ["whatsapp", "facebook", "messenger", "youtube", "instagram", "telegram", "tiktok", "gmail", "maps", "none"]
-        }
+          enum: ["whatsapp", "facebook", "messenger", "youtube", "instagram", "telegram", "tiktok", "gmail", "maps", "spotify", "none"]
+        },
+        contact: { type: "string" },
+        message: { type: "string" },
+        query: { type: "string" }
       },
-      required: ["type", "app"]
+      required: ["type", "app", "contact", "message", "query"]
     },
     reply: { type: "string" }
   },
@@ -192,7 +202,7 @@ export async function onRequestPost(context) {
           contents,
           generationConfig: {
             temperature: 0.85,
-            maxOutputTokens: 400,
+            maxOutputTokens: 500,
             responseMimeType: "application/json",
             responseSchema: SCHEMA
           },

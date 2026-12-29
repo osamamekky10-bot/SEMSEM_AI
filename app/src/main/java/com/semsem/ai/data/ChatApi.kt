@@ -144,6 +144,6 @@ class ChatApi(private val endpoint: String = ENDPOINT) {
 
     companion object {
         const val ENDPOINT = "https://semsem-ai.pages.dev/api/chat"
-        const val VERSION = "1.0.1"
+        const val VERSION = "1.0.2"
     }
 }

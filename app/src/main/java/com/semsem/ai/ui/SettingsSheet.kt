@@ -60,7 +60,9 @@ private enum class Restricted { Notifications, Accessibility }
 fun SettingsSheet(
     voiceEnabled: Boolean,
     voiceStatus: VoiceController.VoiceStatus,
+    backgroundEnabled: Boolean,
     onToggleVoice: () -> Unit,
+    onToggleBackground: (Boolean) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -128,6 +130,38 @@ fun SettingsSheet(
             }
 
             Spacer(Modifier.height(10.dp))
+            SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Notifications, null, tint = Brand.Primary, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("شغال في الخلفية", color = Brand.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "إشعار ثابت في شريط الإشعارات فيه زرار «اتكلم» يفتح التطبيق وبيبعت الرسالة لوحده. الميكروفون مش شغال في الخلفية.",
+                            color = Brand.Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Switch(
+                        checked = backgroundEnabled,
+                        onCheckedChange = { onToggleBackground(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Brand.OnPrimary,
+                            checkedTrackColor = Brand.Primary,
+                            uncheckedThumbColor = Brand.Muted,
+                            uncheckedTrackColor = Brand.SurfaceHigh
+                        )
+                    )
+                }
+                Text(
+                    "تقدر كمان تضيف «SEMSEM AI» في أزرار التحكم السريع من شريط الإشعارات، وتدوس عليه في أي وقت.",
+                    color = Brand.Muted,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
             Text("الصلاحيات (اختيارية)", color = Brand.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
             SettingsCard {
                 PermissionRow(
@@ -187,7 +221,7 @@ fun SettingsSheet(
                     Icon(Icons.Filled.Info, null, tint = Brand.Primary, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("SEMSEM AI — الإصدار 1.0.1", color = Brand.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("SEMSEM AI — الإصدار 1.0.2", color = Brand.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             "الردود بتتولد بموديل Gemini عن طريق سيرفر خاص، ومفتاح الموديل محفوظ على السيرفر مش على الموبايل. المحادثة بتتخزن على جهازك بس.",
                             color = Brand.Muted,

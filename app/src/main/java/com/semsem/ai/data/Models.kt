@@ -7,15 +7,26 @@ enum class Sender { USER, ASSISTANT }
 
 data class AssistantAction(
     val type: String,
-    val app: String? = null
+    val app: String? = null,
+    val contact: String? = null,
+    val message: String? = null,
+    val query: String? = null
 ) {
     companion object {
+        private fun clean(value: String?): String? =
+            value?.trim()?.takeIf { it.isNotEmpty() && it != "null" && it != "none" }
+
         fun from(obj: JSONObject?): AssistantAction? {
             if (obj == null) return null
             val type = obj.optString("type", "none")
             if (type.isBlank() || type == "none") return null
-            val app = obj.optString("app", "").takeIf { it.isNotBlank() && it != "none" && it != "null" }
-            return AssistantAction(type, app?.lowercase())
+            return AssistantAction(
+                type = type,
+                app = clean(obj.optString("app", ""))?.lowercase(),
+                contact = clean(obj.optString("contact", "")),
+                message = clean(obj.optString("message", "")),
+                query = clean(obj.optString("query", ""))
+            )
         }
     }
 }
@@ -39,6 +50,9 @@ data class ChatMessage(
             put("action", JSONObject().apply {
                 put("type", action.type)
                 put("app", action.app ?: "")
+                put("contact", action.contact ?: "")
+                put("message", action.message ?: "")
+                put("query", action.query ?: "")
             })
         }
     }

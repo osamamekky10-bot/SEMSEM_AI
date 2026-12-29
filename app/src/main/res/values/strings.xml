@@ -4,4 +4,9 @@
     <string name="accessibility_label">SEMSEM AI — تنفيذ الطلبات</string>
     <string name="notification_label">SEMSEM AI — قراءة الإشعارات</string>
     <string name="accessibility_description">خدمة اختيارية تساعد سمسم على تنفيذ الطلبات اللي بتوافق عليها جوه التطبيقات المدعومة. الخدمة مش بتعمل أي حاجة من غير تأكيدك.</string>
+    <string name="service_channel_name">سمسم جاهز</string>
+    <string name="service_title">سمسم جاهز</string>
+    <string name="service_text">دوس عشان تتكلم مع سمسم من غير ما تفتح التطبيق.</string>
+    <string name="service_action_talk">اتكلم</string>
+    <string name="service_action_stop">إيقاف</string>
 </resources>

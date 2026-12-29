@@ -181,7 +181,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _state.value = _state.value.copy(pendingAction = null)
         val result = ActionRunner.run(context, action)
         val message = ChatMessage(sender = Sender.ASSISTANT, text = result)
-        _state.value = _state.value.copy(messages = _state.value.messages + message)
+        var banner = _state.value.banner
+        if (ActionRunner.needsUserSend(action) && !prefs.getBoolean("explained_send", false)) {
+            prefs.edit().putBoolean("explained_send", true).apply()
+            banner = "أندرويد مش بيسمح للتطبيق يدوس إرسال جوه واتساب أو ماسنجر. سمسم بيجهز الرسالة ويفتح الشات، والإرسال بضغطتك."
+        }
+        _state.value = _state.value.copy(messages = _state.value.messages + message, banner = banner)
         store.save(_state.value.messages)
         if (_state.value.voiceEnabled) speech.tryEmit(result)
     }

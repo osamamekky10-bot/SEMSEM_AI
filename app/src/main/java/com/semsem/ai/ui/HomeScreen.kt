@@ -75,6 +75,7 @@ import com.semsem.ai.data.Sender
 fun HomeScreen(
     state: ChatViewModel.UiState,
     voiceStatus: VoiceController.VoiceStatus,
+    backgroundEnabled: Boolean,
     onInputChange: (String) -> Unit,
     onSend: (String) -> Unit,
     onMic: () -> Unit,
@@ -84,6 +85,7 @@ fun HomeScreen(
     onConfirmAction: () -> Unit,
     onCancelAction: () -> Unit,
     onToggleVoice: () -> Unit,
+    onToggleBackground: (Boolean) -> Unit,
     onClear: () -> Unit,
     onDismissBanner: () -> Unit,
     onRefreshConnection: () -> Unit
@@ -186,7 +188,9 @@ fun HomeScreen(
             SettingsSheet(
                 voiceEnabled = state.voiceEnabled,
                 voiceStatus = voiceStatus,
+                backgroundEnabled = backgroundEnabled,
                 onToggleVoice = onToggleVoice,
+                onToggleBackground = onToggleBackground,
                 onClear = onClear,
                 onDismiss = { showSettings = false }
             )

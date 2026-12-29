@@ -1,8 +1,10 @@
 package com.semsem.ai
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -25,11 +27,22 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: ChatViewModel by viewModels()
     private lateinit var voice: VoiceController
+    private val listenRequest = mutableStateOf(false)
+    private var backgroundEnabled = mutableStateOf(false)
 
     private val micPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) startListening()
             else viewModel.onVoiceError("من غير إذن الميكروفون ماقدرش أسمعك. تقدر تكتب بدل ما تتكلم.")
+        }
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) startBackgroundService()
+            else {
+                backgroundEnabled.value = false
+                viewModel.onVoiceError("من غير إذن الإشعارات ماقدرش أشغّل الوضع في الخلفية.")
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,11 +52,16 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         voice = VoiceController(this)
+        backgroundEnabled.value = getSharedPreferences("semsem_prefs", MODE_PRIVATE)
+            .getBoolean("background_enabled", false)
+        listenRequest.value = intent?.getBooleanExtra(EXTRA_START_LISTENING, false) == true
 
         setContent {
             SemsemTheme {
                 val state by viewModel.state.collectAsState()
                 var voiceStatus by remember { mutableStateOf(VoiceController.VoiceStatus.Loading) }
+                val listen by listenRequest
+                val background by backgroundEnabled
 
                 LaunchedEffect(Unit) {
                     viewModel.speech.collect { text -> voice.speak(text) }
@@ -56,10 +74,18 @@ class MainActivity : ComponentActivity() {
                     }
                     voiceStatus = voice.status()
                 }
+                LaunchedEffect(listen) {
+                    if (listen) {
+                        listenRequest.value = false
+                        delay(250)
+                        onMicPressed(false)
+                    }
+                }
 
                 HomeScreen(
                     state = state,
                     voiceStatus = voiceStatus,
+                    backgroundEnabled = background,
                     onInputChange = viewModel::onInputChange,
                     onSend = viewModel::send,
                     onMic = { onMicPressed(state.listening) },
@@ -77,6 +103,7 @@ class MainActivity : ComponentActivity() {
                     onConfirmAction = { viewModel.confirmAction(this@MainActivity) },
                     onCancelAction = viewModel::dismissAction,
                     onToggleVoice = viewModel::toggleVoice,
+                    onToggleBackground = { enabled -> setBackground(enabled) },
                     onClear = viewModel::clearConversation,
                     onDismissBanner = viewModel::dismissBanner,
                     onRefreshConnection = viewModel::refreshConnection
@@ -85,9 +112,46 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_START_LISTENING, false)) {
+            listenRequest.value = true
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.refreshConnection()
+        backgroundEnabled.value = getSharedPreferences("semsem_prefs", MODE_PRIVATE)
+            .getBoolean("background_enabled", false)
+    }
+
+    private fun setBackground(enabled: Boolean) {
+        if (enabled) {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
+            startBackgroundService()
+        } else {
+            stopService(Intent(this, SemsemService::class.java))
+            backgroundEnabled.value = false
+            getSharedPreferences("semsem_prefs", MODE_PRIVATE)
+                .edit().putBoolean("background_enabled", false).apply()
+        }
+    }
+
+    private fun startBackgroundService() {
+        try {
+            ContextCompat.startForegroundService(this, Intent(this, SemsemService::class.java))
+            backgroundEnabled.value = true
+        } catch (t: Throwable) {
+            backgroundEnabled.value = false
+            viewModel.onVoiceError("مقدرتش أشغّل الوضع في الخلفية على الجهاز ده.")
+        }
     }
 
     private fun onMicPressed(listening: Boolean) {
@@ -124,5 +188,9 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         voice.shutdown()
         super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_START_LISTENING = "com.semsem.ai.START_LISTENING"
     }
 }
