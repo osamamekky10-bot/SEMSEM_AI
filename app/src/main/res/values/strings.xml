@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SEMSEM AI</string>
+    <string name="accessibility_label">SEMSEM AI — تنفيذ الطلبات</string>
+    <string name="notification_label">SEMSEM AI — قراءة الإشعارات</string>
+    <string name="accessibility_description">خدمة اختيارية تساعد سمسم على تنفيذ الطلبات اللي بتوافق عليها جوه التطبيقات المدعومة. الخدمة مش بتعمل أي حاجة من غير تأكيدك.</string>
+</resources>
